@@ -96,21 +96,26 @@ export function chatMarkdown(src: string): DocumentFragment {
     // com o nome de cada coluna ao lado do valor (o CSS escolhe qual mostrar pela largura).
     const head = seg.rows[0] ?? [];
     const wide = head.length >= 4;
+    // Título do cartão: a coluna do produto/nome (se houver), senão a primeira.
+    const tcol = Math.max(0, head.findIndex((c) => /produto|nome|item|oferta|product|name|título|titulo/i.test(c)));
     const cards = wide
       ? h(
           'div',
           { class: 'ui-chat__cards' },
           ...seg.rows.slice(1).map((cells) => {
             const title = h('div', { class: 'ui-chat__card-title' });
-            title.append(renderMarkdown(cells[0] ?? ''));
+            title.append(renderMarkdown(cells[tcol] ?? ''));
             return h(
               'div',
               { class: 'ui-chat__card' },
               title,
-              ...cells.slice(1).map((c, k) => {
-                const val = h('dd', numCol[k + 1] ? { class: 'is-num' } : {});
+              ...cells.flatMap((c, k) => {
+                if (k === tcol) return [];
+                const val = h('dd', numCol[k] ? { class: 'is-num' } : {});
                 val.append(renderMarkdown(c));
-                return h('div', { class: `ui-chat__card-field${numCol[k + 1] ? '' : ' is-text'}` }, h('dt', { text: head[k + 1] ?? '' }), val);
+                // Texto curto (status, sim/não) fica lado a lado com os números; texto longo ocupa a linha.
+                const longo = !numCol[k] && c.replace(/[*_`]/g, '').trim().length > 18;
+                return [h('div', { class: `ui-chat__card-field${longo ? ' is-text' : ''}` }, h('dt', { text: head[k] ?? '' }), val)];
               }),
             );
           }),
