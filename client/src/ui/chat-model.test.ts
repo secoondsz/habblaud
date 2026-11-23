@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TerminalEntry } from '../../../shared/types';
-import { chatItems, chatMessage, messageImages, pendingArrived, presence, splitPhotos, toolLabel, workText } from './chat-model';
+import { chatItems, chatMessage, isNumberCell, messageImages, pendingArrived, presence, splitPhotos, toolLabel, workText } from './chat-model';
 
 describe('chat-model', () => {
   it('monta a mensagem com as fotos e separa de volta', () => {
@@ -54,6 +54,11 @@ describe('chat-model', () => {
     expect(messageImages('veja ![erro](./prints/a.png) e C:\\Users\\davis\\Documents\\escritorio\\trafego-pago\\.playwright-mcp\\shot-1.png.', room)).toEqual(['prints/a.png', '.playwright-mcp/shot-1.png']);
     expect(messageImages('fora: `../criativos/x.png` e C:\\outra\\y.jpg e `C:/Users/davis/Documents/escritorio/trafego-pago/a b.png`', room)).toEqual(['a b.png']);
     expect(messageImages('nenhuma imagem aqui, só arquivo.md', room)).toEqual([]);
+  });
+
+  it('reconhece células de número nas tabelas', () => {
+    for (const v of ['US$ 9,99', '26,99', 'US$ 18,13 (R$ 106)', '2,81×', '35%', '—', '**R$ 69,90**', '1.234', 'R$ 12 mil']) expect(isNumberCell(v)).toBe(true);
+    for (const v of ['finalista', 'Bare Anatomy original · 90 mil/mês', '✅ finalista (no AliExpress custa US$ 21,15)']) expect(isNumberCell(v)).toBe(false);
   });
 
   it('presença estilo WhatsApp', () => {

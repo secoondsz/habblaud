@@ -24,6 +24,7 @@ import {
   pendingArrived,
   presence,
   preview,
+  isNumberCell,
   messageImages,
   ptyTyping,
   samePath,
@@ -80,16 +81,42 @@ export function chatMarkdown(src: string): DocumentFragment {
       continue;
     }
     const table = h('table');
+    // Coluna de números (preço, margem, multiplicador): alinhada à direita e sem quebrar.
+    const numCol = seg.rows[0]?.map((_, col) => seg.rows.length > 1 && seg.rows.slice(1).every((r) => isNumberCell(r[col] ?? ''))) ?? [];
     seg.rows.forEach((cells, i) => {
       const tr = h('tr');
-      for (const c of cells) {
-        const cell = h(i === 0 ? 'th' : 'td');
+      cells.forEach((c, col) => {
+        const cell = h(i === 0 ? 'th' : 'td', numCol[col] ? { class: 'is-num' } : {});
         cell.append(renderMarkdown(c));
         tr.append(cell);
-      }
+      });
       table.append(tr);
     });
-    frag.append(h('div', { class: 'ui-chat__table' }, table));
+    // Tabela com muitas colunas: no chat estreito (celular, janela pequena) vira um cartão por linha,
+    // com o nome de cada coluna ao lado do valor (o CSS escolhe qual mostrar pela largura).
+    const head = seg.rows[0] ?? [];
+    const wide = head.length >= 4;
+    const cards = wide
+      ? h(
+          'div',
+          { class: 'ui-chat__cards' },
+          ...seg.rows.slice(1).map((cells) => {
+            const title = h('div', { class: 'ui-chat__card-title' });
+            title.append(renderMarkdown(cells[0] ?? ''));
+            return h(
+              'div',
+              { class: 'ui-chat__card' },
+              title,
+              ...cells.slice(1).map((c, k) => {
+                const val = h('dd', numCol[k + 1] ? { class: 'is-num' } : {});
+                val.append(renderMarkdown(c));
+                return h('div', { class: `ui-chat__card-field${numCol[k + 1] ? '' : ' is-text'}` }, h('dt', { text: head[k + 1] ?? '' }), val);
+              }),
+            );
+          }),
+        )
+      : null;
+    frag.append(h('div', { class: `ui-chat__tablebox${wide ? ' is-wide' : ''}` }, h('div', { class: 'ui-chat__table' }, table), cards));
   }
   return frag;
 }

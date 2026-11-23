@@ -11307,11 +11307,42 @@ html.is-replay #world {
   .ui-chat { --chat-w: 100vw; left: 0; border-radius: 0; }
   .ui-chat__side { width: 34%; }
 }
-.ui-chat__table { overflow-x: auto; margin: 6px 0; }
-.ui-chat__table table { border-collapse: collapse; font-size: 13px; }
-.ui-chat__table th, .ui-chat__table td { border: 1px solid rgba(134, 150, 160, 0.3); padding: 4px 8px; text-align: left; }
-.ui-chat__table th { background: rgba(0, 0, 0, 0.2); }
-.ui-chat__table p { margin: 0; }
+/* Tabelas na resposta: balão mais largo, colunas que não quebram letra por letra e rolagem para o lado
+   quando não cabem (o balão quebra palavras em qualquer ponto, o que esmagava as colunas). */
+.ui-chat__table {
+  overflow-x: auto; margin: 8px 0; border-radius: 8px; border: 1px solid rgba(134, 150, 160, 0.22);
+  overflow-wrap: normal; word-break: normal;
+}
+.ui-chat__table table { border-collapse: collapse; font-size: 13px; line-height: 1.35; width: max-content; min-width: 100%; }
+.ui-chat__table th, .ui-chat__table td {
+  padding: 7px 10px; text-align: left; vertical-align: top; overflow-wrap: normal; word-break: normal;
+  border-bottom: 1px solid rgba(134, 150, 160, 0.16); min-width: 64px; max-width: 280px;
+}
+.ui-chat__table th {
+  background: rgba(0, 0, 0, 0.28); color: #aebac1; font-weight: 600; font-size: 12px; white-space: nowrap;
+  position: sticky; top: 0;
+}
+.ui-chat__table td:first-child { font-weight: 600; min-width: 110px; }
+.ui-chat__table td.is-num, .ui-chat__table th.is-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ui-chat__table tr:nth-child(even) td { background: rgba(255, 255, 255, 0.025); }
+.ui-chat__table tr:last-child td { border-bottom: 0; }
+.ui-chat__table p, .ui-chat__card p { margin: 0; }
+/* Cartões (tabela larga em chat estreito). A largura da conversa decide: container query na linha do balão. */
+.ui-chat__row--agent { container-type: inline-size; }
+.ui-chat__bubble:has(.ui-chat__tablebox) { max-width: 96%; }
+.ui-chat__cards { display: none; gap: 8px; margin: 8px 0; }
+.ui-chat__card { background: rgba(0, 0, 0, 0.22); border: 1px solid rgba(134, 150, 160, 0.18); border-radius: 10px; padding: 10px 12px; }
+.ui-chat__card-title { font-weight: 600; font-size: 14px; margin-bottom: 8px; }
+.ui-chat__card { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); column-gap: 14px; row-gap: 8px; }
+.ui-chat__card-title, .ui-chat__card-field.is-text { grid-column: 1 / -1; }
+.ui-chat__card-field { margin: 0; overflow-wrap: normal; word-break: normal; }
+.ui-chat__card-field dt { font-size: 11px; color: #8696a0; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 1px; }
+.ui-chat__card-field dd { margin: 0; font-size: 13.5px; }
+.ui-chat__card-field dd.is-num { font-variant-numeric: tabular-nums; font-weight: 600; }
+@container (max-width: 760px) {
+  .ui-chat__tablebox.is-wide .ui-chat__table { display: none; }
+  .ui-chat__tablebox.is-wide .ui-chat__cards { display: grid; }
+}
 .ui-chat__menu-wrap { position: relative; }
 .ui-chat__menu-btn { font-size: 18px; color: #aebac1; width: 30px; }
 .ui-chat__menu {

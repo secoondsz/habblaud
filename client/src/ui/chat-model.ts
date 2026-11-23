@@ -189,6 +189,13 @@ export function messageImages(text: string, roomPath: string): string[] {
   return out;
 }
 
+/** Célula que é só número, moeda, porcentagem ou multiplicador ("US$ 18,13 (R$ 106)", "2,81×", "—"). */
+export function isNumberCell(s: string): boolean {
+  const v = s.replace(/[*_`]/g, '').trim();
+  if (!v || v === '—' || v === '-') return true;
+  return /^[~≈+\-−]?\s*(?:[A-Z]{0,3}\$|R\$|€|£|¥)?\s*[\d.,]+\s*(?:%|×|x|mil|k|m)?(?:\s*\((?:[A-Z]{0,3}\$|R\$|€|£)?\s*[\d.,]+\s*(?:%|×|x|mil|k)?\))?$/i.test(v);
+}
+
 export type ChatSegment = { kind: 'md'; text: string } | { kind: 'table'; rows: string[][] };
 
 const TABLE_SEP = /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
