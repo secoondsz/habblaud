@@ -395,7 +395,7 @@ const backupRepo = process.env.HABBLAUD_BACKUP_REPO?.trim();
 const backup = backupRepo && config.roomFolders.length === 1 ? new GitBackup({ root: config.roomFolders[0], repo: backupRepo }) : undefined;
 if (backup) {
   backup.start();
-  log.info(`Backup: a pasta ${config.roomFolders[0]} sobe para ${backupRepo} a cada 5 minutos.`);
+  log.info(`Backup: a pasta ${config.roomFolders[0]} sobe para ${backupRepo} a cada 3 minutos.`);
 }
 
 const api = createApiHandler({

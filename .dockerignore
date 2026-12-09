@@ -10,6 +10,10 @@
 !server/
 !scripts/build-server.mjs
 !scripts/build-info.mjs
+# Escritório no Railway (deploy/railway/Dockerfile): o script de início e o mod do Habblaud (plugins do Claude Code).
+!deploy/railway/
+!mod/
+!.claude-plugin/
 
 # Mesmo dentro das pastas incluídas: nada de lixo local.
 **/node_modules

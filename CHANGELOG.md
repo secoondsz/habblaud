@@ -10,6 +10,7 @@ do meio (0.**3**.0).
 
 ## Não lançado (fork secoondsz)
 
+- **Escritório no Railway** (`deploy/railway/`, `railway.json`): container com o servidor e os agentes (Claude Code, navegador sem janela, node-pty, mod do Habblaud), volume em `/data`, salas clonadas do GitHub com backup a cada 3 minutos, login pela página e, opcional, o Tailscale para a ponte do AdsPower no PC.
 - **Chat: tabelas legíveis.** Balão mais largo, colunas que não quebram letra por letra, números alinhados à direita e linhas alternadas; no chat estreito (janela pequena ou celular), tabela com 4 colunas ou mais vira um cartão por linha, com o nome de cada coluna ao lado do valor.
 - **Chat: o print que o agente cita aparece na conversa.** Caminho de imagem dentro da pasta da sala na resposta (`campanhas/erro.jpeg`, `![](x.png)` ou o caminho completo) vira a foto no balão; `GET /api/chat/file` passa a servir qualquer imagem da sala (nunca de fora dela).
 - **Chat: sua mensagem não fica mais presa embaixo da resposta.** Mensagem mandada enquanto o agente trabalhava (que o Claude Code junta com a seguinte numa só, embrulhada em `<pasted_content>`) agora é reconhecida quando chega; o embrulho some da conversa e do arquivo das conversas.
