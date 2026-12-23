@@ -12,7 +12,7 @@ import { samePath } from './chat-model';
 import type { UiComponent, UiContext } from './context';
 import { h, setHidden, setText } from './dom';
 import './painel.css';
-import { ago, decisions, DOORS, doorState, dueText, headline, isOld, lookOf, money, passTime, roomLine, roomSeen, taskRows, type Decision, type DecisionButton } from './painel-model';
+import { ago, CHIEF, decisions, DOORS, doorState, dueText, headline, isOld, lookOf, money, passTime, roomLine, roomSeen, taskRows, type Decision, type DecisionButton } from './painel-model';
 
 const POLL_OPEN_MS = 8_000;
 const POLL_CLOSED_MS = 45_000;
@@ -232,9 +232,13 @@ export class Painel implements UiComponent {
     this.phoneWrap.hidden = !dock;
     this.chat.dock(dock ? this.phone : null);
     if (!dock) return this.chat.close();
-    const first = this.pending()[0]?.room ?? this.board?.rooms.find((r) => !r.off);
+    const first = this.chief() ?? this.pending()[0]?.room ?? this.board?.rooms.find((r) => !r.off);
     const id = this.roomId ?? (first && this.roomOf(first)?.id);
     if (id) this.chat.showRoom(id, false);
+  }
+
+  private chief(): PainelRoom | undefined {
+    return this.board?.rooms.find((r) => r.folder.toLowerCase() === CHIEF && !r.off);
   }
 
   private talk(r: PainelRoom): void {
@@ -349,12 +353,21 @@ export class Painel implements UiComponent {
   private paintQueue(fresh: Decision[], old: Decision[], left: number, now: number): void {
     const row = (d: Decision) => `${d.key}|${d.title}|${d.sub}|${this.answers.get(d.key)?.state ?? ''}|${d.at < now ? ago(d.at, now) : ''}`;
     this.queue.classList.toggle('is-clear', left === 0);
-    this.swap(this.queue, [left, this.showOld, ...fresh.map(row), '--', ...old.map(row)].join('\n'), () => [
-      h('div', { class: 'pn-queue__head' }, h('h1', { text: headline(left), attrs: { id: 'pn-queue-t' } }), h('p', { text: left ? 'O resto segue sozinho.' : 'As salas seguem sozinhas.' })),
+    const chief = this.chief();
+    const withChief = !!chief && this.chat.docked && this.roomOf(chief)?.id === this.roomId;
+    this.swap(this.queue, [left, this.showOld, chief?.agent, withChief, ...fresh.map(row), '--', ...old.map(row)].join('\n'), () => [
+      h('div', { class: 'pn-queue__head' }, h('h1', { text: headline(left), attrs: { id: 'pn-queue-t' } }), chief ? this.chiefBtn(chief, withChief) : h('p', { text: left ? 'O resto segue sozinho.' : 'As salas seguem sozinhas.' })),
       ...fresh.map((d) => this.decisionEl(d, now)),
       ...(this.showOld ? old.map((d) => this.decisionEl(d, now)) : []),
       old.length ? h('div', { class: 'pn-queue__old' }, this.btn('old', this.showOld ? 'Esconder as antigas' : old.length === 1 ? 'Ver 1 pergunta antiga' : `Ver ${old.length} perguntas antigas`, 'text', () => ((this.showOld = !this.showOld), this.ctx.invalidate()))) : null,
     ]);
+  }
+
+  private chiefBtn(chief: PainelRoom, on: boolean): HTMLElement {
+    const b = this.btn('chefe', on ? 'Falando com o chefe' : 'Falar com o chefe', 'line', () => this.talk(chief), chief.agent ? `${chief.agent} sabe como estão todas as salas` : undefined);
+    b.setAttribute('aria-pressed', String(on));
+    b.prepend(icon(lookOf(CHIEF).icon, 18));
+    return b;
   }
 
   private decisionEl(d: Decision, now: number): HTMLElement {
@@ -392,7 +405,7 @@ export class Painel implements UiComponent {
 
   private paintPlan(now: number): void {
     const b = this.board!;
-    const rooms = b.rooms.filter((r) => !r.off);
+    const rooms = b.rooms.filter((r) => !r.off && r.folder.toLowerCase() !== CHIEF);
     const doors = DOORS.map((d) => ({ d, s: doorState(d, b.rooms, b.tasks, now) }));
     const p = b.pedidos;
     const info = rooms.map((r) => {
@@ -598,7 +611,7 @@ export class Painel implements UiComponent {
     this.memory.hidden = !this.dockMq?.matches || !room;
     if (room) {
       this.swap(this.memory, JSON.stringify([room.path, room.name, room.memory, room.memoryFile]), () => [
-        h('h2', { text: `O que ${room.name} anotou`, attrs: { id: 'pn-memory-t' } }),
+        h('h2', { text: room.folder.toLowerCase() === CHIEF ? 'O que o chefe anotou' : `O que ${room.name} anotou`, attrs: { id: 'pn-memory-t' } }),
         room.memory.length
           ? h('ul', {}, ...room.memory.map((m) => h('li', { text: m })))
           : h('p', { class: 'pn-memory__none', text: room.folder === 'pedidos' ? 'As anotações desta sala têm dados de clientes e não aparecem aqui.' : 'Esta sala ainda não anotou nada.' }),

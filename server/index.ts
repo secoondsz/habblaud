@@ -24,6 +24,7 @@ import { NameStore } from './model/names';
 import { Office } from './model/office';
 import { RoomAliases } from './model/room-aliases';
 import { Board } from './painel/board';
+import { brief, ChiefBrief } from './painel/chefe';
 import { createPainelRoutes } from './painel/http';
 import { PedidosLink } from './painel/pedidos';
 import { createOperationNames, createPinnedRooms, createRoomAgents, makeRoomFilter } from './model/room-filter';
@@ -508,20 +509,37 @@ if (backup) {
   log.info(`Backup: a pasta ${config.roomFolders[0]} sobe para ${backupRepo} a cada 3 minutos.`);
 }
 // Aba Painel: decisões, demandas e resumo de cada sala, com os números do painel de pedidos (server/painel/).
-const painel = config.roomFolders.length
-  ? createPainelRoutes(
-      new Board({
-        rooms: roomPaths,
-        roomName: roomLabel,
-        agentName: (path) => roomAgents(path)?.name,
-        lastSession: (path) => lastRoomSession(claudeDirs(), path),
-        busy: (path) => mainAgentIn(path)?.status === 'working',
-        privateRoom: archiveDisabled,
-        stateFile: join(config.dataDir, 'painel.json'),
-      }),
-      new PedidosLink(join(config.dataDir, 'painel-pedidos.json')),
-    )
+const painelBoard = config.roomFolders.length
+  ? new Board({
+      rooms: roomPaths,
+      roomName: roomLabel,
+      agentName: (path) => roomAgents(path)?.name,
+      lastSession: (path) => lastRoomSession(claudeDirs(), path),
+      busy: (path) => mainAgentIn(path)?.status === 'working',
+      privateRoom: archiveDisabled,
+      stateFile: join(config.dataDir, 'painel.json'),
+    })
   : undefined;
+const pedidosLink = painelBoard ? new PedidosLink(join(config.dataDir, 'painel-pedidos.json')) : undefined;
+const painel = painelBoard && pedidosLink ? createPainelRoutes(painelBoard, pedidosLink) : undefined;
+// Sala do chefe (opcional): o quadro que ele lê para saber como está o escritório.
+if (painelBoard && pedidosLink) {
+  new ChiefBrief({
+    rooms: roomPaths,
+    build: async () =>
+      brief({
+        rooms: painelBoard.rooms(),
+        tasks: painelBoard.tasks(),
+        pedidos: await pedidosLink.status(),
+        status: (path) => {
+          const a = mainAgentIn(path);
+          return !a ? 'descansando' : a.status === 'working' || a.status === 'shell' ? 'trabalhando' : a.permission || a.status === 'waiting' ? 'parada, esperando uma permissão do Davi' : 'na sala';
+        },
+        privateRoom: archiveDisabled,
+        now: Date.now(),
+      }),
+  }).start();
+}
 const projectSizes = createProjectSizes();
 // Notificações push (server/push/): a identidade VAPID vem de HABBLAUD_PUSH_VAPID_PRIVATE ou de
 // <dataDir>/push-vapid.json, gerado na primeira vez a 600. HABBLAUD_PUSH=0 devolve undefined: nenhuma rota

@@ -73,6 +73,8 @@
 .pn-queue { padding: 24px 28px 8px; border-radius: 20px; background: #ffd04a; }
 .pn-queue.is-clear { background: #fff; }
 .pn-queue__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 24px; padding-bottom: 16px; }
+.pn-queue__head .pn-btn { align-self: center; gap: 8px; }
+.pn-queue__head .pn-btn[aria-pressed='true'] { background: #171b21; color: #fff; box-shadow: none; }
 .pn-dec {
   position: relative; display: grid; grid-template-columns: 148px minmax(0, 1fr) auto 32px; align-items: center; gap: 6px 18px;
   padding: 14px 0; border-top: 1px solid rgba(23, 27, 33, 0.28);

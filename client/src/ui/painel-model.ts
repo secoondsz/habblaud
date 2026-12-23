@@ -21,8 +21,11 @@ const LOOKS: Record<string, RoomLook> = {
   criativos: { area: 'cr', color: '#B12A6B', tint: '#FAE5EF', icon: 'M4 5h16v14H4zM10 9l5 3-5 3z' },
   'trafego-pago': { area: 'me', color: '#2457D6', tint: '#E5ECFC', icon: 'M4 10v4h4l7 4V6L8 10zM18.5 9.5a4 4 0 0 1 0 5' },
   'trafego-google': { area: 'go', color: '#9C2F2F', tint: '#F8E7E5', icon: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5' },
+  chefe: { color: '#171B21', tint: '#E3E6E9', icon: 'M4 20V9l8-5 8 5v11zM9 20v-6h6v6' },
   pedidos: { area: 'pe', color: '#5B3FA8', tint: '#ECE8F8', icon: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8' },
 };
+/** Sala do chefe: não é uma etapa do produto, então fica fora da planta e ganha o botão "Falar com o chefe". */
+export const CHIEF = 'chefe';
 const OTHER: RoomLook = { color: '#4A535F', tint: '#E3E6E9', icon: 'M4 20V9l8-5 8 5v11zM9 20v-6h6v6' };
 
 export const lookOf = (folder: string): RoomLook => LOOKS[folder.toLowerCase()] ?? OTHER;
