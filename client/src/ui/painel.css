@@ -97,6 +97,31 @@
 .pn-queue__old { padding: 4px 0 8px; border-top: 1px solid rgba(23, 27, 33, 0.28); }
 .pn-queue__old .pn-btn { padding-left: 0; }
 
+/* ------------------------------------------------------------------ gabinete do chefe: a única sala escura, com
+   moldura dourada (a mesma do prédio) e separada da planta. O ouro é mais fechado que o amarelo de "espera você". */
+.pn-chief { margin-bottom: 20px; padding: 7px; border-radius: 16px; background: #171b21; }
+.pn-chief__open {
+  position: relative; display: grid; grid-template-columns: 76px minmax(150px, auto) minmax(0, 1fr) auto; align-items: center; gap: 6px 22px;
+  width: 100%; min-height: 108px; padding: 0 24px 0 18px; border: 2px solid #c9a24b; border-radius: 10px; background: #1f252e; color: #fff; font: inherit; text-align: left; cursor: pointer;
+}
+.pn-chief__open:hover { background: #28303b; }
+.pn-chief.is-on .pn-chief__open { box-shadow: inset 0 0 0 2px #c9a24b; }
+.pn-chief__face { align-self: end; display: block; line-height: 0; }
+.pn-chief__face .ui-avatar { width: auto; height: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+.pn-chief__face .ui-avatar::before, .pn-chief__face .ui-avatar::after { display: none; }
+.pn-chief__face img { display: block; position: static; margin: 0; transform: none; image-rendering: pixelated; }
+.pn-chief__face.is-off { filter: grayscale(0.35); opacity: 0.85; }
+.pn-chief__who { display: flex; flex-direction: column; color: #e9c97d; }
+.pn-chief__name { font: 700 24px/1.15 var(--head); letter-spacing: -0.02em; color: #fff; }
+.pn-chief__line { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 14px 0; }
+.pn-chief__line > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.pn-chief__line small { font-size: 14px; color: #c3cad4; }
+.pn-chief__cta { display: inline-flex; align-items: center; min-height: 44px; padding: 0 17px; border-radius: 10px; background: #fff; color: #171b21; font-weight: 600; white-space: nowrap; }
+.pn-chief.is-on .pn-chief__cta { background: transparent; box-shadow: inset 0 0 0 1.5px #c9a24b; color: #fff; }
+@media (prefers-reduced-motion: no-preference) {
+  .pn-chief.is-busy .pn-chief__face { animation: pn-busy 1.1s steps(2, jump-none) infinite; }
+}
+
 /* ------------------------------------------------------------------ planta */
 .pn-plan {
   display: grid; gap: 8px; padding: 8px; border-radius: 14px; background: #171b21;
@@ -277,6 +302,10 @@
   .pn-room { grid-area: auto !important; }
   .pn-room__line { -webkit-line-clamp: 3; }
   .pn-door { display: none; }
+  .pn-chief__open { grid-template-columns: 64px minmax(0, 1fr); padding: 14px 16px 0 12px; }
+  .pn-chief__face { grid-row: 1 / span 3; }
+  .pn-chief__line { padding: 0; }
+  .pn-chief__cta { justify-self: start; margin-bottom: 14px; }
   .pn-legend { display: none; }
   .pn-room--wide { flex-direction: column; }
   .pn-room--wide .pn-room__open { flex: none; }

@@ -480,6 +480,37 @@ describe('simulação do escritório', () => {
   });
 });
 
+describe('sala do chefe', () => {
+  const chief = (slot: number): RoomInfo => ({ ...room('/x/chefe', slot), agent: { name: 'Otávio', look: 'm', seed: 1 } });
+
+  it('fica numa ala separada: ao norte, com uma coluna vazia depois da última sala', () => {
+    const sim = newSim();
+    sim.applySnapshot(snap([chief(0), room('/a', 1), room('/b', 2), room('/c', 3)], []), T0);
+    expect(['/a', '/b', '/c'].map((id) => sim.rooms.get(id)!.slot)).toEqual([0, 1, 2]);
+    expect(sim.rooms.get('/x/chefe')!.slot).toBe(6);
+    expect(sim.building.cols).toBe(columnsFor([6]));
+  });
+
+  it('sala nova: ela ocupa a vaga comum e a do chefe continua separada', () => {
+    const sim = newSim();
+    const clock = { now: T0 };
+    const base = [chief(9), room('/a', 0), room('/b', 1)];
+    sim.applySnapshot(snap(base, []), clock.now);
+    expect(sim.rooms.get('/x/chefe')!.slot).toBe(4);
+    sim.applySnapshot(snap([...base, room('/c', 2)], [], 2), clock.now);
+    expect(sim.rooms.get('/c')!.slot).toBe(2);
+    run(sim, clock, 30, () => sim.rooms.get('/x/chefe')!.slot === 6);
+    expect(sim.rooms.get('/x/chefe')!.slot).toBe(6);
+  });
+
+  it('projeto comum chamado "chefe" (sem agente fixo) é uma sala como as outras', () => {
+    const sim = newSim();
+    sim.applySnapshot(snap([room('/a', 0), room('/x/chefe', 1)], []), T0);
+    expect(sim.rooms.get('/x/chefe')!.slot).toBe(1);
+    expect(sim.rooms.get('/x/chefe')!.layout.frame).toBeUndefined();
+  });
+});
+
 describe('salas sem buracos', () => {
   const inside = (r: { layout: { rect: { x: number; y: number; w: number; h: number } } }, c: { tx: number; ty: number }) =>
     c.tx >= r.layout.rect.x && c.tx < r.layout.rect.x + r.layout.rect.w && c.ty >= r.layout.rect.y && c.ty < r.layout.rect.y + r.layout.rect.h;

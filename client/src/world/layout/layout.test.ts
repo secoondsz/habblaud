@@ -225,6 +225,37 @@ describe('variações das salas de projeto', () => {
   });
 });
 
+describe('sala do chefe', () => {
+  const room = layoutProjectRoom({ id: '/chefe', slot: 4, seed: 7, chief: true }, theme);
+
+  it('é válida: sem sobreposição, tudo alcançável e com lugar para o chefe e quem vem conversar', () => {
+    const b = assembleBuilding(columnsFor([4]), [room]);
+    const used = new Set<string>();
+    for (const f of room.furniture) {
+      const def = FURNITURE[f.kind];
+      for (let y = f.ty; y < f.ty + def.footprint.h; y++)
+        for (let x = f.tx; x < f.tx + def.footprint.w; x++) {
+          expect(x >= room.rect.x + 1 && x < room.rect.x + 15 && y >= room.rect.y + 2 && y < room.rect.y + 11, `${f.id} fora do piso`).toBe(true);
+          if (!def.blocks) continue;
+          expect(used.has(`${x},${y}`), `${f.id} sobreposto`).toBe(false);
+          used.add(`${x},${y}`);
+        }
+    }
+    const reach = b.grid.reachableFrom(room.door!.x, room.door!.y);
+    for (const sp of room.spots) expect(reach[sp.ty * b.grid.w + sp.tx], `${sp.id} inalcançável`).toBe(1);
+    const r = room.rect;
+    for (let y = r.y + 2; y < r.y + 11; y++) for (let x = r.x + 1; x < r.x + 15; x++) if (b.grid.walkable(x, y)) expect(reach[y * b.grid.w + x], `tile ${x},${y} isolado`).toBe(1);
+    expect(room.spots.filter((s) => s.kind === 'desk').map((s) => s.rank)).toEqual([0, 1, 2]);
+    expect(room.spots.filter((s) => s.kind === 'nook').length).toBeGreaterThanOrEqual(4);
+    expect(hiddenWallItems(room)).toEqual([]);
+  });
+
+  it('tem moldura; as outras salas não', () => {
+    expect(room.frame).toBe('gold');
+    expect(roomsFor([0, 1]).every((r) => !r.frame)).toBe(true);
+  });
+});
+
 describe('itens de parede', () => {
   it('quadros, janelas, TV, placas e espelhos não ficam atrás de móveis altos', () => {
     for (const area of [...coreAreas(), ...roomsFor([0, 1, 2, 3, 4, 7])]) expect(hiddenWallItems(area), area.id).toEqual([]);

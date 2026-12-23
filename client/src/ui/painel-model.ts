@@ -24,8 +24,6 @@ const LOOKS: Record<string, RoomLook> = {
   chefe: { color: '#171B21', tint: '#E3E6E9', icon: 'M4 20V9l8-5 8 5v11zM9 20v-6h6v6' },
   pedidos: { area: 'pe', color: '#5B3FA8', tint: '#ECE8F8', icon: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8' },
 };
-/** Sala do chefe: não é uma etapa do produto, então fica fora da planta e ganha o botão "Falar com o chefe". */
-export const CHIEF = 'chefe';
 const OTHER: RoomLook = { color: '#4A535F', tint: '#E3E6E9', icon: 'M4 20V9l8-5 8 5v11zM9 20v-6h6v6' };
 
 export const lookOf = (folder: string): RoomLook => LOOKS[folder.toLowerCase()] ?? OTHER;

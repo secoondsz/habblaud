@@ -10,6 +10,8 @@ import { RECEPTION_ID } from '../layout/core';
 import { ENTRANCE_ROW } from '../layout/corridor';
 import { streetGeometry } from '../layout/exterior';
 import { columnsFor, inRect } from '../layout/geometry';
+import { isChiefRoom } from '../../../../shared/chefe';
+import { CHIEF_THEME } from '../layout/chief';
 import { layoutProjectRoom } from '../layout/room';
 import type { SpotDef, SpotKind } from '../layout/types';
 import { PathFinder } from '../path/astar';
@@ -229,7 +231,8 @@ export class Sim {
     let layoutDirty = false;
     const listed = new Set<string>();
     // na ordem de chegada (slot do servidor): na carga inicial as salas ocupam as vagas 0, 1, 2... nessa ordem
-    for (const r of [...snap.rooms].sort((a, b) => a.slot - b.slot)) {
+    // (a do chefe por último: o lugar dela depende de onde as outras acabam)
+    for (const r of [...snap.rooms].sort((a, b) => Number(isChiefRoom(a)) - Number(isChiefRoom(b)) || a.slot - b.slot)) {
       if (this.hiddenRooms.has(r.id) || this.dismissedRooms.has(r.id)) continue;
       listed.add(r.id);
       const rs = this.rooms.get(r.id);
@@ -311,9 +314,11 @@ export class Sim {
     } catch {
       theme = FALLBACK_THEME;
     }
-    // a primeira vaga livre do prédio (o slot do servidor só dá a ordem de chegada)
-    const slot = this.freeSlot();
-    const layout = layoutProjectRoom({ id: r.id, slot, seed: r.seed }, theme);
+    const chief = isChiefRoom(r);
+    if (chief) theme = CHIEF_THEME;
+    // a primeira vaga livre do prédio (o slot do servidor só dá a ordem de chegada); a do chefe fica na ala dela
+    const slot = chief ? this.chiefSlot() : this.freeSlot();
+    const layout = layoutProjectRoom({ id: r.id, slot, seed: r.seed, chief }, theme);
     const rs = new RoomState(r, theme, layout, first ? 'ready' : 'building', now, first, slot);
     this.rooms.set(r.id, rs);
     return rs;
@@ -326,6 +331,16 @@ export class Sim {
     let slot = 0;
     while (used.has(slot)) slot++;
     return slot;
+  }
+
+  /**
+   * Vaga da sala do chefe: ao norte, uma coluna depois da última sala. A coluna do meio fica vazia (jardim dos dois lados
+   * do corredor), e é isso que a deixa separada das outras. Sem outras salas, a primeira vaga.
+   */
+  private chiefSlot(): number {
+    let last = -1;
+    for (const r of this.rooms.values()) if (!r.chief && !r.ghost && r.phase !== 'gone') last = Math.max(last, Math.floor(r.slot / 2));
+    return last < 0 ? 0 : (last + 2) * 2;
   }
 
   private updateAgent(ch: Character, a: AgentInfo, now: number): void {
@@ -735,7 +750,14 @@ export class Sim {
     const free = this.freeSlot();
     let far: RoomState | null = null;
     for (const r of this.rooms.values()) {
-      if (r.slot > free && !r.ghost && r.listed && r.phase === 'ready' && (!far || r.slot > far.slot)) far = r;
+      if (!r.chief && r.slot > free && !r.ghost && r.listed && r.phase === 'ready' && (!far || r.slot > far.slot)) far = r;
+    }
+    let to = free;
+    if (!far) {
+      // as outras já estão no lugar: a do chefe acompanha a última coluna (sala nova ou desmontada)
+      to = this.chiefSlot();
+      for (const r of this.rooms.values()) if (r.chief && !r.ghost && r.listed && r.phase === 'ready' && r.slot !== to) far = r;
+      for (const r of this.rooms.values()) if (r !== far && r.slot === to && r.phase !== 'gone') far = null;
     }
     if (!far) {
       this.gapSince = 0;
@@ -744,7 +766,7 @@ export class Sim {
     if (!this.gapSince) this.gapSince = now;
     if (now - this.gapSince < COMPACT_DELAY_MS) return;
     this.gapSince = 0;
-    this.moveRoom(far, free, now);
+    this.moveRoom(far, to, now);
   }
 
   /**
@@ -756,7 +778,7 @@ export class Sim {
   moveRoom(room: RoomState, slot: number, now: number): void {
     const before = room.layout;
     const ghostId = `${room.id}#mudança${++this.moveSeq}`;
-    const ghostLayout = layoutProjectRoom({ id: ghostId, slot: room.slot, seed: room.seed }, room.theme);
+    const ghostLayout = layoutProjectRoom({ id: ghostId, slot: room.slot, seed: room.seed, chief: room.chief }, room.theme);
     const ghost = new RoomState({ ...room.info, id: ghostId, seed: room.seed }, room.theme, ghostLayout, 'ready', now, false, room.slot);
     ghost.ghost = true;
     ghost.listed = false;
@@ -772,7 +794,7 @@ export class Sim {
     });
 
     room.slot = slot;
-    room.layout = layoutProjectRoom({ id: room.id, slot, seed: room.seed }, room.theme);
+    room.layout = layoutProjectRoom({ id: room.id, slot, seed: room.seed, chief: room.chief }, room.theme);
     room.setPhase('building', now);
     room.lightOn = false;
     room.lightAt = -1e9;

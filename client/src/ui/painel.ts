@@ -4,6 +4,7 @@
 // mandar uma mensagem para o agente pelo mesmo chat. Lógica pura em ui/painel-model.ts.
 import '@fontsource-variable/bricolage-grotesque/standard.css';
 import '@fontsource-variable/geist/wght.css';
+import { CHIEF } from '../../../shared/chefe';
 import type { PainelBoard, PainelRoom, PainelTask } from '../../../shared/painel';
 import type { AgentInfo, RoomInfo } from '../../../shared/types';
 import { createAvatar } from './avatar';
@@ -12,7 +13,7 @@ import { samePath } from './chat-model';
 import type { UiComponent, UiContext } from './context';
 import { h, setHidden, setText } from './dom';
 import './painel.css';
-import { ago, CHIEF, decisions, DOORS, doorState, dueText, headline, isOld, lookOf, money, passTime, roomLine, roomSeen, taskRows, type Decision, type DecisionButton } from './painel-model';
+import { ago, decisions, DOORS, doorState, dueText, headline, isOld, lookOf, money, passTime, roomLine, roomSeen, taskRows, type Decision, type DecisionButton } from './painel-model';
 
 const POLL_OPEN_MS = 8_000;
 const POLL_CLOSED_MS = 45_000;
@@ -71,6 +72,8 @@ export class Painel implements UiComponent {
   private dockMq = typeof matchMedia === 'function' ? matchMedia(DOCK_QUERY) : null;
 
   private queue = h('section', { class: 'pn-queue', attrs: { 'aria-labelledby': 'pn-queue-t' } });
+  /** Gabinete do chefe: fora da planta, com moldura própria. */
+  private office = h('div', { class: 'pn-chief', hidden: true });
   private plan = h('div', { class: 'pn-plan' });
   private tasks = h('div', { class: 'pn-tasks' });
   private phone = h('div', { class: 'pn-phone__screen' });
@@ -106,6 +109,7 @@ export class Painel implements UiComponent {
             'section',
             { attrs: { 'aria-labelledby': 'pn-rooms-t' } },
             h('div', { class: 'pn-head' }, h('h2', { text: 'Salas', attrs: { id: 'pn-rooms-t' } }), h('p', { class: 'pn-legend' }, lock, 'Porta trancada: só abre quando você aprova')),
+            this.office,
             this.plan,
           ),
           h('section', { attrs: { 'aria-labelledby': 'pn-tasks-t' } }, h('div', { class: 'pn-head' }, h('h2', { text: 'Demandas entre as salas', attrs: { id: 'pn-tasks-t' } }), h('p', { text: 'Cada uma tem 2 dias. Venceu, você cobra, renova ou conclui.' })), this.tasks),
@@ -331,6 +335,7 @@ export class Painel implements UiComponent {
     if (this.chat.docked && !cur) this.syncDock();
     setHidden(this.offline, !this.stale);
     this.paintQueue(fresh, list.filter((d) => isOld(d, now)), left, now);
+    this.paintChief(now);
     this.paintPlan(now);
     this.paintTasks(now);
     this.paintSide(now);
@@ -401,6 +406,33 @@ export class Painel implements UiComponent {
 
   private link(url: string, text: string, kind: 'dark' | 'line'): HTMLElement {
     return h('a', { class: `pn-btn pn-btn--${kind}`, text, attrs: { href: url, target: '_blank', rel: 'noopener noreferrer' } });
+  }
+
+  private paintChief(now: number): void {
+    const r = this.chief();
+    this.office.hidden = !r;
+    if (!r) return;
+    const agent = this.agentOf(r);
+    const info = this.roomOf(r);
+    const on = !!info && info.id === this.roomId && this.chat.docked;
+    const busy = agent?.status === 'working' || agent?.status === 'shell';
+    const line = r.last || agent ? roomLine(r, agent) : 'Pergunte como está tudo ou peça algo: ele passa para a sala certa.';
+    const seen = r.last || agent ? roomSeen(r, agent, now) : 'Pronto para começar';
+    this.office.classList.toggle('is-on', on);
+    this.office.classList.toggle('is-busy', busy);
+    this.swap(this.office, JSON.stringify([r.agent, agent?.id, line, seen, on]), () => {
+      const face = agent ?? (info?.agent && { ...info.agent, kind: 'main' as const });
+      return [
+        h(
+          'button',
+          { class: 'pn-chief__open', type: 'button', attrs: { 'aria-pressed': String(on), 'data-k': 'sala:chefe' }, on: { click: () => this.talk(r) } },
+          h('span', { class: `pn-chief__face${agent ? '' : ' is-off'}` }, face ? createAvatar(face, 'lg') : null),
+          h('span', { class: 'pn-chief__who' }, h('span', { class: 'pn-chief__name', text: r.agent ?? r.name }), h('span', { text: 'Chefe do escritório' })),
+          h('span', { class: 'pn-chief__line' }, h('span', { text: line }), h('small', { text: seen })),
+          h('span', { class: 'pn-chief__cta', text: on ? 'Na conversa' : 'Conversar' }),
+        ),
+      ];
+    });
   }
 
   private paintPlan(now: number): void {

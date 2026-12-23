@@ -1,4 +1,5 @@
 // Estado de uma sala de projeto no mundo: ciclo de vida (construção/desmontagem) e luz.
+import { isChiefRoom } from '../../../../shared/chefe';
 import type { RoomInfo } from '../../../../shared/types';
 import type { RoomTheme } from '../../art/api';
 import { BUILD_MS, DISMANTLE_MS } from '../constants';
@@ -64,6 +65,11 @@ export class RoomState {
 
   get id(): string {
     return this.info.id;
+  }
+
+  /** Sala do chefe: ala separada, layout e moldura próprios. */
+  get chief(): boolean {
+    return isChiefRoom(this.info);
   }
 
   /** Progresso da animação da fase atual (0..1). */

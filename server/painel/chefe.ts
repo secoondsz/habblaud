@@ -4,10 +4,10 @@
 // (`<!-- arquivo: nao -->`) só entram contagens e o aviso de que há uma pergunta, nunca o texto.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { CHIEF } from '../../shared/chefe';
 import type { PainelPedidos, PainelRoom, PainelTask } from '../../shared/painel';
 import { errMsg, log } from '../log';
 
-export const CHIEF = 'chefe';
 export const BRIEF = 'quadro.md';
 
 export interface BriefInput {

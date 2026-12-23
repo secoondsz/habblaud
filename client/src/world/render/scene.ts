@@ -6,6 +6,7 @@ import type { AreaLayout, WallItemPlacement, WallSegment } from '../layout/types
 import type { RoomState } from '../sim/room-state';
 import type { WallArtAsset, WorldAssets } from '../assets';
 import type { SeasonalTheme } from '../api';
+import { drawChiefFrame } from './chief-frame';
 import { decorateSeasonalRug, decorateSeasonalWall, seasonalRugColor, seasonalWallStyle } from './seasonal';
 
 /** Margem acima da área no cache de paredes (itens que passam do topo da face). */
@@ -226,14 +227,15 @@ export function buildAreaVis(art: ArtModule, layout: AreaLayout, room: RoomState
   }
   if (layout.floorTint) tintFloor(fctx, px, layout.floorTint);
   for (const rug of layout.rugs) {
-    const color = seasonalRugColor(theme, rug.color);
+    // o gabinete do chefe mantém as cores dele o ano todo (com a decoração, todos os tapetes ficam iguais)
+    const color = layout.frame ? rug.color : seasonalRugColor(theme, rug.color);
     try {
       art.drawRug(fctx, rug.x, rug.y, rug.w, rug.h, color, rug.seed);
     } catch {
       fctx.fillStyle = color;
       fctx.fillRect(rug.x, rug.y, rug.w, rug.h);
     }
-    decorateSeasonalRug(fctx, theme, rug);
+    if (!layout.frame) decorateSeasonalRug(fctx, theme, rug);
   }
 
   // ---- paredes + itens de parede fixos
@@ -261,6 +263,7 @@ export function buildAreaVis(art: ArtModule, layout: AreaLayout, room: RoomState
     wctx.drawImage(s.base.canvas, o.x, o.y);
     if (ai && it.kind === 'painting') drawRawPainting(wctx, s.base, o.x, o.y, ai);
   }
+  if (layout.frame) drawChiefFrame(wctx, px);
 
   // ---- móveis
   const furniture: FurnVis[] = layout.furniture.map((f) => {

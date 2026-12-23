@@ -14,6 +14,7 @@ import type { RoomState } from '../sim/room-state';
 import { shellAgeKey, shellBubbleAlpha, shellBubbleText, STORM_LIFT, unitHash } from '../sim/shell';
 import type { Sim } from '../sim/sim';
 import { buildAnim } from './anim';
+import { CROWN_H, CROWN_W, drawCrown } from './chief-frame';
 import { drawFxBanner } from './github-fx';
 import type { HeadInfo, Renderer } from './renderer';
 import { tr } from '../../../../shared/i18n';
@@ -452,6 +453,8 @@ export class Overlay {
           this.drawSignText(text, ax, ay, w, h, this.renderer.signIsDark(vis), room?.accounts ?? []);
           this.place(ax, ay, w, h);
         }
+        // de longe, a estrela da pílula; de perto, a coroa no alto da moldura
+        if (room?.chief && !room.ghost) drawCrown(this.ctx, this.sx((r.x + r.w / 2) * TILE - CROWN_W / 2), this.sy(r.y * TILE - CROWN_H - 1), zoom);
       }
       if (room ? readable : zoom >= 1.4) continue;
       const cx = this.sx((r.x + r.w / 2) * TILE);
@@ -550,7 +553,9 @@ export class Overlay {
         cw = 0;
       }
     }
-    const extras = 18 + dots.length * 10 + cw;
+    // sala do chefe: estrela antes do nome e contorno dourado
+    const star = room.chief ? 14 : 0;
+    const extras = 18 + star + dots.length * 10 + cw;
     // Só vira pílula compacta quando o nome precisou ser cortado (nomes curtos como "app" cabem inteiros).
     const compact = text !== name && text.length < 4;
     const tw = compact ? 0 : this.measure(ROOM_FONT, text);
@@ -569,12 +574,23 @@ export class Overlay {
     ctx.roundRect(x, y, w, h, 7);
     ctx.fill();
     this.drawActivityBar(room.activity, x, y, h, now);
+    if (star) {
+      ctx.strokeStyle = '#d9a93a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 7);
+      ctx.stroke();
+    }
     let dx = x + 10;
     if (!compact) {
       ctx.font = ROOM_FONT;
-      ctx.fillStyle = room.activity === 'rest' ? '#aab2c2' : '#f3f5fa';
-      ctx.fillText(text, x + 10, y + h / 2 + 1);
-      dx = x + 10 + tw + 8;
+      if (star) {
+        ctx.fillStyle = '#f2c14e';
+        ctx.fillText('★', x + 9, y + h / 2 + 1);
+      }
+      ctx.fillStyle = star ? '#ffe6a3' : room.activity === 'rest' ? '#aab2c2' : '#f3f5fa';
+      ctx.fillText(text, x + 10 + star, y + h / 2 + 1);
+      dx = x + 10 + star + tw + 8;
     }
     for (const id of dots) {
       accountDot(ctx, dx + 3, y + h / 2, 3.5, this.sim.accounts.get(id)!);

@@ -152,6 +152,8 @@ export interface AreaLayout {
   shade?: { x: number; y: number; w: number; h: number };
   /** Retângulo (px) da placa com o nome. */
   signId?: string;
+  /** Moldura em volta da sala (a do chefe; render/chief-frame.ts). */
+  frame?: 'gold';
 }
 
 /** Elemento decorativo externo (árvore, arbusto, poste...) desenhado pelo próprio mundo. */
