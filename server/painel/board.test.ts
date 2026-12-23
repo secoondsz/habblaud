@@ -82,8 +82,8 @@ describe('quadro do Painel', () => {
 
 describe('leitura dos arquivos', () => {
   it('título da demanda', () => {
-    expect(taskTitle('# Demanda: **produto** novo', 'x.md')).toBe('Soquete novo');
-    expect(taskTitle('sem título', '2026-12-22-carteira-ganchos.md')).toBe('Carteira ganchos');
+    expect(taskTitle('# Demanda: **produto** novo', 'x.md')).toBe('Produto novo');
+    expect(taskTitle('sem título', '2026-12-22-video-novo.md')).toBe('Video novo');
   });
 
   it('só as propostas que esperam você', () => {
