@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PainelBoard, PainelRoom, PainelTask } from '../../../shared/painel';
 import type { AgentInfo } from '../../../shared/types';
-import { ago, decisions, DOORS, doorState, dueText, headline, isOld, mentions, splitQuestion, taskRows } from './painel-model';
+import { ago, decisions, DOORS, doorState, dueText, headline, isOld, mentions, nb, passage, splitQuestion, taskRows } from './painel-model';
 
 const now = new Date(2026, 11, 22, 20, 0).getTime();
 const HR = 3_600_000;
@@ -14,10 +14,32 @@ const board = (rooms: PainelRoom[], over: Partial<PainelBoard> = {}): PainelBoar
 const task = (over: Partial<PainelTask>): PainelTask => ({ id: 'x', room: '/e/criativos', file: 'x.md', state: 'fazendo', title: 'x', from: 'Ofertas (Bia)', at: now - HR, ...over });
 const none = () => undefined;
 
+describe('demanda que atravessa a planta', () => {
+  const chefe = room('chefe', 'Chefe', 'Otávio');
+  const all = [ofertas, criativos, meta, google, chefe];
+
+  it('vai pela porta entre as duas salas', () => {
+    const p = passage(task({ room: '/e/criativos', from: 'Ofertas (Bia)' }), all);
+    expect([p?.from.folder, p?.to.folder, p?.door?.at]).toEqual(['ofertas', 'criativos', 'of-cr']);
+  });
+
+  it('do chefe vai direto; sem porta ou sem dono, nada anda', () => {
+    const p = passage(task({ room: '/e/trafego-google', from: 'Chefe (Otávio)' }), all);
+    expect([p?.from.folder, p?.to.folder, p?.door]).toEqual(['chefe', 'trafego-google', undefined]);
+    expect(passage(task({ room: '/e/ofertas', from: 'Tráfego Google (Gabriel)' }), all)).toBeUndefined();
+    expect(passage(task({ room: '/e/criativos', from: 'Davi' }), all)).toBeUndefined();
+    expect(passage(task({ room: '/e/criativos', from: 'Ofertas (Bia)' }), [ofertas, { ...criativos, off: true }])).toBeUndefined();
+  });
+});
+
+it('valor em dinheiro não quebra no meio', () => {
+  expect(nb('A R$ 50,00 ou US$ 9 mais frete')).toBe('A R$\u00a050,00 ou US$\u00a09 mais frete');
+});
+
 describe('decisões', () => {
   it('sim ou não vira botão e diz de que produto é', () => {
     const [d] = decisions(board([ofertas]), none);
-    expect(d).toMatchObject({ kind: 'pergunta', title: 'Publico e passo para Criativos e Tráfego?', sub: 'A página do produto está pronta.' });
+    expect(d).toMatchObject({ kind: 'pergunta', title: 'Publico e passo para Criativos e Tráfego?', sub: '', about: 'A página do produto está pronta.' });
     expect(d.buttons.map((b) => b.label)).toEqual(['Não', 'Sim']);
   });
 

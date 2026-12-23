@@ -2,6 +2,7 @@
 // agentes ao vivo, e decide o que espera você, quais portas estão fechadas e o que cada sala mostra.
 import type { PainelBoard, PainelRoom, PainelTask } from '../../../shared/painel';
 import type { AgentInfo } from '../../../shared/types';
+import { CHIEF } from '../../../shared/chefe';
 
 export interface RoomLook {
   /** Lugar na planta (grid-area); sem lugar, a sala entra no fim. */
@@ -28,21 +29,33 @@ const OTHER: RoomLook = { color: '#4A535F', tint: '#E3E6E9', icon: 'M4 20V9l8-5 
 
 export const lookOf = (folder: string): RoomLook => LOOKS[folder.toLowerCase()] ?? OTHER;
 
-/** O caminho de um produto pelas salas: cada porta da planta. `at` = onde ela fica na parede da sala de origem. */
+/** O caminho de um produto pelas salas: cada porta da planta. */
+/** "R$ 129,90" não quebra no meio. */
+export const nb = (s: string): string => s.replace(/\$ (?=\d)/g, '$\u00a0');
+
 export interface DoorSpec {
   from: string;
   to: string;
-  side: 'right' | 'bottom';
-  at: number;
+  /** Lugar da porta na planta larga e na do celular (painel.css: .pn-door--<at>). */
+  at: string;
 }
 export const DOORS: DoorSpec[] = [
-  { from: 'mineracao-br', to: 'ofertas', side: 'right', at: 50 },
-  { from: 'mineracao-internacional', to: 'ofertas', side: 'right', at: 50 },
-  { from: 'ofertas', to: 'criativos', side: 'right', at: 25 },
-  { from: 'ofertas', to: 'trafego-pago', side: 'right', at: 78 },
-  { from: 'criativos', to: 'trafego-pago', side: 'bottom', at: 25 },
-  { from: 'criativos', to: 'trafego-google', side: 'bottom', at: 75 },
+  { from: 'mineracao-br', to: 'ofertas', at: 'br-of' },
+  { from: 'mineracao-internacional', to: 'ofertas', at: 'in-of' },
+  { from: 'ofertas', to: 'criativos', at: 'of-cr' },
+  { from: 'ofertas', to: 'trafego-pago', at: 'of-me' },
+  { from: 'criativos', to: 'trafego-pago', at: 'cr-me' },
+  { from: 'criativos', to: 'trafego-google', at: 'cr-go' },
 ];
+
+/** A demanda que acabou de chegar: de que sala para qual, e por qual porta (o chefe manda direto, sem porta). */
+export function passage(t: Pick<PainelTask, 'room' | 'from'>, rooms: readonly PainelRoom[]): { from: PainelRoom; to: PainelRoom; door?: DoorSpec } | undefined {
+  const to = rooms.find((r) => r.path === t.room);
+  const from = rooms.find((r) => r !== to && mentions(t.from, r));
+  if (!to || !from || to.off || from.off) return undefined;
+  const door = DOORS.find((d) => d.from === from.folder && d.to === to.folder);
+  return door || from.folder === CHIEF ? { from, to, ...(door ? { door } : {}) } : undefined;
+}
 
 export type DoorState = 'parede' | 'trancada' | 'aberta';
 
@@ -82,7 +95,10 @@ export interface Decision {
   room: PainelRoom;
   kind: 'permissao' | 'pergunta' | 'proposta' | 'pix';
   title: string;
+  /** O que acontece se você aceitar, e as outras perguntas: nunca cortado (é onde aparece o gasto). */
   sub: string;
+  /** De que produto ele está falando: o começo da resposta. */
+  about: string;
   buttons: DecisionButton[];
   at: number;
 }
@@ -112,10 +128,10 @@ export function decisions(board: PainelBoard, agentOf: (room: PainelRoom) => Age
     const perm = agent?.permission;
     if (perm) {
       const q = perm.questions?.[0];
-      out.push({ key: `p:${perm.id}`, room, kind: 'permissao', title: q ? q.question : perm.text || 'Precisa da sua permissão para continuar', sub: q ? '' : perm.title, buttons: [], at: Number.MAX_SAFE_INTEGER });
+      out.push({ key: `p:${perm.id}`, room, kind: 'permissao', title: q ? q.question : perm.text || 'Precisa da sua permissão para continuar', sub: q ? '' : perm.title, about: '', buttons: [], at: Number.MAX_SAFE_INTEGER });
     } else if (agent?.reply && agent.status !== 'working') {
       const r = agent.reply;
-      out.push({ key: `r:${r.id}`, room, kind: 'pergunta', title: r.ask, sub: r.recap ?? '', buttons: r.options.filter((o) => o.message).slice(0, 3).map((o, i) => ({ label: o.label, send: o.message!, strong: i === 0 })), at: r.at });
+      out.push({ key: `r:${r.id}`, room, kind: 'pergunta', title: r.ask, sub: '', about: r.recap ?? '', buttons: r.options.filter((o) => o.message).slice(0, 3).map((o, i) => ({ label: o.label, send: o.message!, strong: i === 0 })), at: r.at });
     } else if (room.question && agent?.status !== 'working') {
       const q = room.question;
       const { title, sub } = splitQuestion(q.text);
@@ -126,7 +142,8 @@ export function decisions(board: PainelBoard, agentOf: (room: PainelRoom) => Age
         room,
         kind: 'pergunta',
         title,
-        sub: [about, sub].filter(Boolean).join(' '),
+        sub,
+        about,
         buttons: q.kind === 'simnao' ? [{ label: 'Não', send: 'Não.' }, { label: 'Sim', send: 'Sim.', strong: true }] : [],
         at: q.at,
       });
@@ -138,6 +155,7 @@ export function decisions(board: PainelBoard, agentOf: (room: PainelRoom) => Age
         kind: 'proposta',
         title: `Mudar uma regra da sala: ${p.title.charAt(0).toLowerCase()}${p.title.slice(1)}`,
         sub: p.text ? p.text.charAt(0).toUpperCase() + p.text.slice(1) : '',
+        about: '',
         buttons: [
           { label: 'Recusar', send: `Recuso a proposta "${p.id}" de cerebro/propostas.md. Não aplique e marque o status dela como recusada.` },
           { label: 'Aprovar', send: `Aprovo a proposta "${p.id}" de cerebro/propostas.md. Pode aplicar e marcar o status dela como aprovada.`, strong: true },
@@ -150,7 +168,7 @@ export function decisions(board: PainelBoard, agentOf: (room: PainelRoom) => Age
   const orders = board.rooms.find((r) => r.folder === 'pedidos');
   if (pix && orders && !orders.off) {
     const total = board.pedidos.data!.pixCents;
-    out.push({ key: `x:${pix}:${total}`, room: orders, kind: 'pix', title: pix === 1 ? '1 Pix de compra esperando você pagar' : `${pix} Pix de compra esperando você pagar`, sub: total ? `Total de ${money(total)}. O pagamento é só com você, no painel de pedidos.` : 'O pagamento é só com você, no painel de pedidos.', buttons: [], at: Number.MAX_SAFE_INTEGER - 1 });
+    out.push({ key: `x:${pix}:${total}`, room: orders, kind: 'pix', title: pix === 1 ? '1 Pix de compra esperando você pagar' : `${pix} Pix de compra esperando você pagar`, sub: total ? `Total de ${money(total)}. O pagamento é só com você, no painel de pedidos.` : 'O pagamento é só com você, no painel de pedidos.', about: '', buttons: [], at: Number.MAX_SAFE_INTEGER - 1 });
   }
   return out.sort((a, b) => b.at - a.at);
 }
@@ -209,8 +227,7 @@ export function roomLine(room: PainelRoom, agent: AgentInfo | undefined): string
   if (room.off) return 'Sala desativada';
   if (agent?.permission || agent?.status === 'waiting') return 'Parou e espera a sua resposta';
   if (agent?.status === 'working' || agent?.status === 'shell') return agent.activity?.text || 'Trabalhando';
-  if (room.question) return splitQuestion(room.question.text).title;
-  return room.last?.text ?? 'Sem conversa ainda';
+  return room.last?.text ?? (room.question ? splitQuestion(room.question.text).title : 'Sem conversa ainda');
 }
 
 export function roomSeen(room: PainelRoom, agent: AgentInfo | undefined, now: number): string {

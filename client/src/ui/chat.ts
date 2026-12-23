@@ -332,6 +332,11 @@ export class ChatPanel implements UiComponent {
     return this.host !== null;
   }
 
+  /** Você está no meio de uma mensagem (o Painel não troca de conversa nessa hora). */
+  get writing(): boolean {
+    return !!this.box.value.trim() || this.drafts.length > 0;
+  }
+
   /** A sala da conversa aberta. */
   get currentRoom(): string | null {
     return this.open ? this.roomId : null;
