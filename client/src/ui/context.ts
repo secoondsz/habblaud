@@ -36,6 +36,10 @@ export interface UiContext {
   readonly store: OfficeStore;
   /** Abre o chat em balões na conversa deste agente (fork secoondsz; ui/chat.ts). */
   openChat?(agentId?: string): void;
+  /** Vai para a aba Painel (fork secoondsz; ui/painel.ts). */
+  openPainel?(): void;
+  /** Volta do Painel para o prédio. */
+  closePainel?(): void;
   /** Janela de terminal (definida depois que os painéis existem). */
   terminals?: TerminalRouter;
   readonly world: WorldApi;

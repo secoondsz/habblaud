@@ -89,6 +89,8 @@ export interface ApiDeps {
   chatLast?: (roomPath: string) => { account: string; sessionId: string } | undefined;
   /** Fork: situação do backup no GitHub (GET /api/backup; backup/git.ts). */
   backup?: () => unknown;
+  /** Fork: aba Painel (GET /api/painel e as ações dela; painel/http.ts). */
+  painel?: (req: IncomingMessage, res: ServerResponse, path: string, local: boolean) => void;
   /** Anexos do "Novo agente" (POST /api/spawn/attachments; spawn/attachments.ts). */
   attachments?: AttachmentStore;
   /** Ditado (/api/dictation e, para o auxiliar do host, /api/host/dictation/*; dictation/dictation.ts). */
@@ -686,6 +688,13 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
     if (path === '/api/backup') {
       if (!isRead) methodNotAllowed(res, 'GET');
       else sendJson(res, 200, deps.backup ? deps.backup() : { state: 'off' });
+      return true;
+    }
+    if (path === '/api/painel' || path.startsWith('/api/painel/')) {
+      // Mostra e responde conversas: a mesma trava do chat (recurso das mensagens).
+      if (!deps.painel) sendJson(res, 404, { error: 'o Painel precisa das salas fixas (HABBLAUD_SALAS)' });
+      else if (!trusted(req, 'messages')) sendJson(res, 403, { error: denied(req, tr('só pelo próprio computador')) });
+      else deps.painel(req, res, path, !isRemote(req));
       return true;
     }
     if (path === '/api/chat/last') {

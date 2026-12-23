@@ -164,7 +164,17 @@ export class ChatPanel implements UiComponent {
   /** Última tentativa de ler o modo de cada agente (no máximo uma a cada 20 s). */
   private modeTried = new Map<string, number>();
   private movable: Movable;
+  /** Dentro da aba Painel (ui/painel.ts): o chat fica fixo no celular desenhado lá. */
+  private host: HTMLElement | null = null;
+  /** Marca do lugar do chat na página enquanto ele está no Painel. */
+  private home: Comment | null = null;
+  private wasOpen = false;
+  /** Última resposta de cada sala (vem do Painel): aparece com o agente descansando, no lugar da conversa vazia. */
+  private rest = new Map<string, { text: string; at: number }>();
+  private restEl = h('div', { class: 'ui-chat__rest' });
 
+  /** Celular: vai da lista para a aba Painel (ui/painel.ts mostra quando há quadro). */
+  readonly painelBtn: HTMLButtonElement;
   private listEl: HTMLElement;
   private sideSub: HTMLElement;
   private headAvatar: HTMLElement;
@@ -194,11 +204,12 @@ export class ChatPanel implements UiComponent {
     this.listEl = h('div', { class: 'ui-chat__list', role: 'listbox', attrs: { 'aria-label': 'Conversas' } });
     this.sideSub = h('small', { class: 'ui-chat__side-sub' });
     // Celular: o chat é a tela principal; o prédio fica a um toque.
-    const office = h('button', { class: 'ui-chat__side-office', type: 'button', text: 'Ver o escritório', on: { click: () => this.close() } });
+    const office = h('button', { class: 'ui-chat__side-office', type: 'button', text: 'Escritório', title: 'Ver o escritório', on: { click: () => (this.close(), this.ctx.closePainel?.()) } });
+    this.painelBtn = h('button', { class: 'ui-chat__side-office ui-chat__side-painel', type: 'button', text: 'Painel', title: 'Ver o que espera você', hidden: true, on: { click: () => this.ctx.openPainel?.() } });
     const side = h(
       'aside',
       { class: 'ui-chat__side' },
-      h('div', { class: 'ui-chat__side-head' }, h('div', { class: 'ui-chat__side-title' }, h('strong', { text: 'Conversas' }), this.sideSub), office),
+      h('div', { class: 'ui-chat__side-head' }, h('div', { class: 'ui-chat__side-title' }, h('strong', { text: 'Conversas' }), this.sideSub), this.painelBtn, office),
       this.listEl,
     );
 
@@ -227,7 +238,7 @@ export class ChatPanel implements UiComponent {
     this.typing = h('div', { class: 'ui-chat__row ui-chat__row--agent', hidden: true }, h('div', { class: 'ui-chat__bubble ui-chat__bubble--typing' }, h('i'), h('i'), h('i')));
     this.permBox = h('div', { class: 'ui-chat__perm-wrap', hidden: true });
     this.empty = h('div', { class: 'ui-chat__empty', hidden: true }, h('p', { text: 'O agente desta sala está descansando. Escreva abaixo: ele volta de onde parou.' }));
-    this.scroll = h('div', { class: 'ui-chat__scroll' }, this.historyEl, this.thread, this.permBox, this.typing, this.empty);
+    this.scroll = h('div', { class: 'ui-chat__scroll' }, this.historyEl, this.restEl, this.thread, this.permBox, this.typing, this.empty);
     this.scroll.addEventListener('scroll', () => {
       this.follow = this.scroll.scrollHeight - this.scroll.scrollTop - this.scroll.clientHeight < 60;
     });
@@ -240,7 +251,7 @@ export class ChatPanel implements UiComponent {
       this.fileInput.value = '';
     });
     const clip = iconButton(ICONS.attach, 'Mandar foto (ou cole com Ctrl+V)', () => this.fileInput.click(), 'ui-chat__clip');
-    this.box = h('textarea', { class: 'ui-chat__input', attrs: { rows: 1, maxlength: MESSAGE_MAX, placeholder: isPhone() ? 'Mensagem' : 'Mensagem  ( / para comandos )', enterkeyhint: 'send' } });
+    this.box = h('textarea', { class: 'ui-chat__input', attrs: { rows: 1, maxlength: MESSAGE_MAX, placeholder: placeholder(), enterkeyhint: 'send' } });
     this.box.addEventListener('input', () => {
       if (this.roomId) this.textDrafts.set(this.roomId, this.box.value);
       this.resize();
@@ -309,15 +320,106 @@ export class ChatPanel implements UiComponent {
         else this.close();
       }
     });
-    this.movable = new Movable(this.el, bar, { key: 'habblaud.chat.box', enabled: () => !this.ctx.isNarrow() });
+    this.movable = new Movable(this.el, bar, { key: 'habblaud.chat.box', enabled: () => !this.ctx.isNarrow() && !this.host });
   }
 
   get isOpen(): boolean {
     return this.open;
   }
 
+  get docked(): boolean {
+    return this.host !== null;
+  }
+
+  /** A sala da conversa aberta. */
+  get currentRoom(): string | null {
+    return this.open ? this.roomId : null;
+  }
+
+  /** Coloca o chat dentro de outro lugar (aba Painel) ou, com null, devolve à janela dele. */
+  dock(host: HTMLElement | null): void {
+    if (host === this.host) return;
+    if (host) {
+      if (!this.host) {
+        this.wasOpen = this.open;
+        this.home ??= document.createComment('chat');
+        this.el.replaceWith(this.home);
+      }
+      this.host = host;
+      this.movable.suspend();
+      this.el.classList.add('ui-chat--docked');
+      this.el.classList.remove('ui-chat--list');
+      this.el.setAttribute('role', 'region');
+      this.box.placeholder = 'Mensagem';
+      host.append(this.el);
+    } else {
+      this.host = null;
+      this.el.classList.remove('ui-chat--docked');
+      this.el.setAttribute('role', 'dialog');
+      this.box.placeholder = placeholder();
+      this.home?.replaceWith(this.el);
+      this.movable.restore();
+      if (!this.wasOpen) this.close();
+    }
+  }
+
+  /** O que o agente disse por último nesta sala, para quem abre a conversa com ele descansando. */
+  setRest(roomId: string, text: string, at: number): void {
+    if (this.rest.get(roomId)?.at === at) return;
+    this.rest.set(roomId, { text, at });
+    if (roomId === this.roomId) this.paintRest();
+  }
+
+  private paintRest(): void {
+    const last = this.roomId && !this.agentId ? this.rest.get(this.roomId) : undefined;
+    const key = last ? `${this.roomId}|${last.at}` : '';
+    if (this.restEl.dataset.key === key) return;
+    this.restEl.dataset.key = key;
+    if (!last) return this.restEl.replaceChildren();
+    const text = h('div', { class: 'ui-chat__text ui-chat__md' });
+    text.append(chatMarkdown(last.text));
+    this.restEl.replaceChildren(h('div', { class: 'ui-chat__row ui-chat__row--agent' }, h('div', { class: 'ui-chat__bubble ui-chat__bubble--agent' }, text, h('div', { class: 'ui-chat__meta' }, h('span', { class: 'ui-chat__time', text: restTime(last.at) })))));
+    this.stick();
+  }
+
+  /** Abre a conversa de uma sala (mesmo com o agente descansando). */
+  showRoom(roomId: string, focus = true): void {
+    const same = this.open && this.roomId === roomId;
+    this.open = true;
+    this.el.hidden = false;
+    this.button.classList.add('is-on');
+    this.el.classList.remove('ui-chat--list');
+    if (!same) this.selectRoom(roomId, true);
+    this.render();
+    if (focus && !isPhone()) setTimeout(() => this.box.focus({ preventScroll: true }), 50);
+  }
+
+  /** Manda um texto pronto para a sala (botões do Painel). Devolve o motivo, se não deu. */
+  async quickSend(roomId: string, text: string): Promise<string | undefined> {
+    const agent = this.mainOf(roomId);
+    // Com um pedido na tela, o texto cairia dentro do menu dele.
+    if (agent?.permission || agent?.status === 'waiting') return 'A sala está esperando outra resposta sua. Responda aquela primeiro, na conversa.';
+    if (!agent && !this.ptyEnabled) return 'O agente está descansando e só dá para acordar pelo escritório aberto no computador.';
+    if (!agent || this.host) this.showRoom(roomId, false);
+    const p: Pending = { key: Math.random().toString(36).slice(2), roomId, text, typed: text, previews: [], at: Date.now(), status: agent ? 'sending' : 'waiting-session' };
+    this.pending.push(p);
+    this.follow = true;
+    this.paintThread();
+    if (agent) await this.deliver(p, agent);
+    else {
+      await this.startSession();
+      if (p.status === 'waiting-session' && !this.starting.has(roomId) && !this.mainOf(roomId)) {
+        this.dropPending(p);
+        this.paintThread();
+        return 'Não deu para abrir a conversa nesta sala.';
+      }
+    }
+    return p.status === 'failed' ? (p.error ?? 'Não deu para mandar agora.') : undefined;
+  }
+
   toggle(): void {
-    if (this.open) this.close();
+    if (this.host) this.box.focus();
+    else if (this.open) this.close();
     else this.show();
   }
 
@@ -336,7 +438,8 @@ export class ChatPanel implements UiComponent {
   }
 
   close(): void {
-    if (!this.open) return;
+    // No Painel a conversa fica sempre à vista.
+    if (!this.open || this.host) return;
     this.open = false;
     this.el.hidden = true;
     this.menu.hidden = true;
@@ -738,6 +841,8 @@ export class ChatPanel implements UiComponent {
     }
     this.paintPermission(agent);
     this.paintBanner(agent);
+    this.paintRest();
+    this.empty.classList.toggle('has-rest', !!this.restEl.dataset.key);
     this.empty.hidden = !!agent || !room || starting || this.pending.some((p) => p.roomId === this.roomId);
 
     const pty = this.ptyOf(agent?.id);
@@ -1127,6 +1232,15 @@ export class BackupChip {
 /** Celular (tela estreita): o chat vira a tela inteira, uma tela por vez. */
 export function isPhone(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches;
+}
+
+const placeholder = () => (isPhone() ? 'Mensagem' : 'Mensagem  ( / para comandos )');
+
+/** Hora da última resposta; de outro dia, com a data ("20/12 22:56"). */
+function restTime(at: number): string {
+  const d = new Date(at);
+  const day = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+  return d.toDateString() === new Date().toDateString() ? bubbleTime(at) : `${day} ${bubbleTime(at)}`;
 }
 
 /** Rosto do agente fixo da sala (mesmo descansando). */

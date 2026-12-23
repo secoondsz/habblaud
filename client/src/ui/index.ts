@@ -35,6 +35,7 @@ import { Sidebar } from './sidebar';
 import { SoundControl } from './sound';
 import { TERMINAL_UNAVAILABLE_HINT, TerminalPanel } from './terminal';
 import { BackupChip, ChatPanel, isPhone } from './chat';
+import { Painel } from './painel';
 import { PtyPanel } from './pty';
 import { TimelapseLauncher } from './timelapse-launcher';
 import { Toasts } from './toasts';
@@ -94,6 +95,8 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi,
   let uiSelecting = false;
   /** Botão Mundo e a ida e volta da cidade (só quando app.ts monta a cena). */
   let scene: SceneSwitch | null = null;
+  /** Aba Painel (fork secoondsz): decisões, planta das salas e demandas, no lugar do prédio. */
+  let painel: Painel | null = null;
   const inCity = () => !!scene?.inCity;
 
   const ctx: UiContext = {
@@ -130,6 +133,8 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi,
       // Na cidade o escritório (gaveta, terminal) fica escondido: escolher um agente ou sala volta para ele. Antes de
       // tudo: a área livre só mede a gaveta e a barra lateral sem a classe `is-city`.
       scene?.leaveFor(sel);
+      // Na aba Painel também: quem foi escolhido está no prédio.
+      if (sel) painel?.close();
       if (sel && opts?.focus) area.setIntent(sel);
       else area.clearIntent();
       // A gaveta passa a contar na área livre ANTES do foco: o mundo centraliza já na parte visível.
@@ -243,6 +248,14 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi,
   if (isPhone()) setTimeout(() => chat.show(), 0);
   topbar.panelGroup.prepend(chat.button);
   topbar.panelGroup.prepend(new BackupChip().el);
+  painel = new Painel(ctx, chat, () => {
+    if (painel?.isOpen) {
+      if (terminal.isOpen) terminal.close();
+      if (pty.isOpen) pty.close();
+    }
+    invalidate();
+  });
+  topbar.addTabs(painel.tabs);
   // Entregas: o que os agentes terminaram (primeiro botão do grupo: é o que mais se usa pelo celular).
   const deliveries = new Deliveries(ctx, terminal);
   topbar.panelGroup.prepend(deliveries.button);
@@ -330,7 +343,7 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi,
   const scrim = h('div', { class: 'ui-scrim', attrs: { 'aria-hidden': 'true' }, on: { click: () => ctx.togglePanel('sidebar', false) } });
 
   root.classList.add('ui-root');
-  root.append(topbar.el, sidebar.el, scrim, feed.el, drawer.el, terminal.el, pty.el, chat.el, toasts.el, banner.el, update.el, empty.el, popups.el, tip.el, settings.el, worldDialog.el, history.el, deliveries.el, projectCity.el, help.el, renamer.el, live, splash.el);
+  root.append(topbar.el, sidebar.el, scrim, feed.el, drawer.el, painel.el, terminal.el, pty.el, chat.el, toasts.el, banner.el, update.el, empty.el, popups.el, tip.el, settings.el, worldDialog.el, history.el, deliveries.el, projectCity.el, help.el, renamer.el, live, splash.el);
   area = new FreeArea(world, { root, topbar: topbar.el, sidebar: sidebar.el, drawer: drawer.el, feed: feed.el }, () => ({
     sidebar: panels.sidebar,
     feed: panels.feed,
@@ -339,7 +352,7 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi,
   }));
   drawer.onLayoutChange = () => applyLayout();
 
-  const components: UiComponent[] = [topbar, sidebar, drawer, terminal, pty, chat, history, deliveries, feed, toasts, settings, empty, banner, tip, notifier, splash, timelapse, sound, day, projectCity, updateToaster, quotaToaster, worldDialog, popups, worldChip];
+  const components: UiComponent[] = [topbar, sidebar, drawer, terminal, pty, chat, painel, history, deliveries, feed, toasts, settings, empty, banner, tip, notifier, splash, timelapse, sound, day, projectCity, updateToaster, quotaToaster, worldDialog, popups, worldChip];
   if (scene) components.push(scene);
   root.append(worldSocial.el);
   components.push(worldSocial);
@@ -374,7 +387,7 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi,
       }
     }
     // O laço do mundo desenhando por trás do terminal em tela cheia trava o celular (o teclado chega com atraso).
-    world.setSuspended?.(!!city?.open || (terminal.isOpen && !!phoneMq?.matches));
+    world.setSuspended?.(!!city?.open || !!painel?.isOpen || (terminal.isOpen && !!phoneMq?.matches));
     // Terminal em janela: o escritório segue à vista, mas a 30 qps (cerca de metade da CPU do desenho).
     world.setFrameCap?.(terminal.isOpen ? 30 : 0);
   }
@@ -452,6 +465,19 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi,
         e.preventDefault();
         if (!city?.escape()) scene?.close();
       } else if (e.key === '?' && !isTypingTarget(e.target) && !help.isOpen) {
+        e.preventDefault();
+        help.open();
+      }
+      return;
+    }
+    // No Painel os atalhos do prédio ficam desligados: Esc fecha o que estiver por cima ou volta ao escritório.
+    if (painel?.isOpen && !terminal.isOpen && !pty.isOpen) {
+      if (help.isOpen || settings.isOpen || worldDialog.isOpen || history.isOpen || isTypingTarget(e.target)) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (chat.isOpen && !chat.docked) chat.close();
+        else painel.close();
+      } else if (e.key === '?') {
         e.preventDefault();
         help.open();
       }

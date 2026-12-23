@@ -23,8 +23,11 @@ import { errMsg, log } from './log';
 import { NameStore } from './model/names';
 import { Office } from './model/office';
 import { RoomAliases } from './model/room-aliases';
+import { Board } from './painel/board';
+import { createPainelRoutes } from './painel/http';
+import { PedidosLink } from './painel/pedidos';
 import { createOperationNames, createPinnedRooms, createRoomAgents, makeRoomFilter } from './model/room-filter';
-import { ConversationArchive, lastRoomSession } from './chat/rooms';
+import { archiveDisabled, ConversationArchive, lastRoomSession } from './chat/rooms';
 import { HandoffWatcher } from './chat/handoff';
 import { GitBackup } from './backup/git';
 import { createPtyRoutes } from './http/pty';
@@ -504,6 +507,21 @@ if (backup) {
   backup.start();
   log.info(`Backup: a pasta ${config.roomFolders[0]} sobe para ${backupRepo} a cada 3 minutos.`);
 }
+// Aba Painel: decisões, demandas e resumo de cada sala, com os números do painel de pedidos (server/painel/).
+const painel = config.roomFolders.length
+  ? createPainelRoutes(
+      new Board({
+        rooms: roomPaths,
+        roomName: roomLabel,
+        agentName: (path) => roomAgents(path)?.name,
+        lastSession: (path) => lastRoomSession(claudeDirs(), path),
+        busy: (path) => mainAgentIn(path)?.status === 'working',
+        privateRoom: archiveDisabled,
+        stateFile: join(config.dataDir, 'painel.json'),
+      }),
+      new PedidosLink(join(config.dataDir, 'painel-pedidos.json')),
+    )
+  : undefined;
 const projectSizes = createProjectSizes();
 // Notificações push (server/push/): a identidade VAPID vem de HABBLAUD_PUSH_VAPID_PRIVATE ou de
 // <dataDir>/push-vapid.json, gerado na primeira vez a 600. HABBLAUD_PUSH=0 devolve undefined: nenhuma rota
@@ -525,6 +543,7 @@ if (push) {
 const api = createApiHandler({
   chatLast: (path) => lastRoomSession(claudeDirs(), path),
   backup: backup ? () => backup.status() : undefined,
+  painel,
   renameRoom: (id, name) => {
     const path = office.roomPath(id);
     if (!path) return undefined;

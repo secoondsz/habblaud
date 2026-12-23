@@ -118,6 +118,12 @@ export class Movable {
     this.unfloat();
   }
 
+  /** Outro painel vai hospedar esta janela (`enabled` já responde false): larga a posição, sem esquecê-la. */
+  suspend(): void {
+    this.toggleMaximize(false);
+    this.unfloat();
+  }
+
   /** Volta ao lugar padrão sem mexer na posição guardada. */
   private unfloat(): void {
     if (!this.box) return;
