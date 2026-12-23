@@ -6,6 +6,7 @@
 // "Trazer para o escritório" (encerra lá e continua a mesma conversa aqui). Fotos: gravadas em <sala>/anexos/<dia>/
 // (POST /api/chat/files) e citadas na mensagem. Sala vazia: escrever já abre a sessão e manda quando ela estiver
 // pronta. A lógica pura está em ui/chat-model.ts.
+import { chiefFirst, isChiefRoom } from '../../../shared/chefe';
 import { MESSAGE_MAX } from '../../../shared/messages';
 import type { AgentInfo, OutboxMessage, PermissionDecision, PtyInfo, RecentSession, RoomInfo, TerminalEntry } from '../../../shared/types';
 import { access } from '../net/access';
@@ -451,7 +452,7 @@ export class ChatPanel implements UiComponent {
   // ------------------------------------------------------------------ dados
 
   private rooms(): RoomInfo[] {
-    return [...(this.ctx.store.snapshot?.rooms ?? [])].sort((a, b) => a.slot - b.slot);
+    return chiefFirst([...(this.ctx.store.snapshot?.rooms ?? [])].sort((a, b) => a.slot - b.slot), (r) => r);
   }
 
   private room(): RoomInfo | undefined {
@@ -670,18 +671,20 @@ export class ChatPanel implements UiComponent {
       .join(';');
     if (sig === this.listSig) return;
     this.listSig = sig;
+    const hasChief = isChiefRoom(rooms[0]);
     this.listEl.replaceChildren(
-      ...rooms.map((r) => {
+      ...rooms.flatMap((r, i) => {
+        const chief = hasChief && i === 0;
         const a = this.mainOf(r.id);
         const pres = presence(a);
         const face = a ?? roomFace(r);
         const avatar = face ? createAvatar(face, 'md') : createAvatarPlaceholder('md');
         const who = a?.name ?? r.agent?.name;
-        const sub = a ? (pres.tone === 'online' ? this.previews.get(r.id) || 'online' : pres.text) : 'descansando · toque para conversar';
-        return h(
+        const sub = a ? (pres.tone === 'online' ? this.previews.get(r.id) || 'online' : pres.text) : chief ? 'pergunte como está tudo' : 'descansando · toque para conversar';
+        const row = h(
           'button',
           {
-            class: `ui-chat__contact${r.id === this.roomId ? ' is-on' : ''} is-${a ? pres.tone : 'off'}`,
+            class: `ui-chat__contact${chief ? ' is-chief' : ''}${r.id === this.roomId ? ' is-on' : ''} is-${a ? pres.tone : 'off'}`,
             type: 'button',
             role: 'option',
             attrs: { 'aria-selected': String(r.id === this.roomId) },
@@ -696,11 +699,13 @@ export class ChatPanel implements UiComponent {
           h(
             'span',
             { class: 'ui-chat__contact-txt' },
-            h('span', { class: 'ui-chat__contact-top' }, h('strong', { text: who ?? r.name }), who ? h('em', { text: r.name }) : null),
+            h('span', { class: 'ui-chat__contact-top' }, h('strong', { text: who ?? r.name }), who ? h('em', { text: chief ? 'Chefe do escritório' : r.name }) : null),
             h('small', { text: sub }),
           ),
           a?.permission ? h('span', { class: 'ui-chat__badge', text: '!' }) : null,
         );
+        // O chefe fica fixo no alto, separado; as salas começam embaixo dele.
+        return chief && rooms.length > 1 ? [row, h('div', { class: 'ui-chat__group', role: 'presentation', text: 'Salas' })] : [row];
       }),
     );
   }
@@ -823,6 +828,7 @@ export class ChatPanel implements UiComponent {
     const starting = this.starting.has(this.roomId ?? '');
 
     this.paintList();
+    this.el.classList.toggle('is-chief', isChiefRoom(room));
     const who = agent?.name ?? room?.agent?.name;
     setText(this.headName, room ? (who ? `${who} · ${room.name}` : room.name) : 'Conversas');
     const pres = presence(agent);

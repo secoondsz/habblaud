@@ -1,6 +1,7 @@
 // Barra lateral: busca, filtro por conta e a lista de salas -> agentes -> subagentes.
 // Agente dispensado (ui/dismiss.ts) sai da lista e das contagens da sala; no fim da lista fica quantos são e o
 // botão de trazer todos de volta.
+import { chiefFirst, isChiefRoom } from '../../../shared/chefe';
 import type { AccountInfo, AgentInfo } from '../../../shared/types';
 import { roomTheme } from '../art';
 import type { UiComponent, UiContext } from './context';
@@ -167,7 +168,8 @@ export class Sidebar implements UiComponent {
     setHidden(this.filters, accounts.length <= 1);
 
     // Ordem das salas escolhida pelo usuário (arrastando o cabeçalho da sala).
-    const groups = orderRooms(groupRooms(snap, { query: this.query, hiddenAccounts: hidden, dismissed: this.ctx.dismissed }), (g) => g.room.id);
+    // O chefe fica sempre no alto, mesmo com as salas arrastadas para outra ordem.
+    const groups = chiefFirst(orderRooms(groupRooms(snap, { query: this.query, hiddenAccounts: hidden, dismissed: this.ctx.dismissed }), (g) => g.room.id), (g) => g.room);
     this.shownRooms = groups.map((g) => g.room.id);
     this.rooms.sync(groups);
 
@@ -283,6 +285,7 @@ export class Sidebar implements UiComponent {
     r.head.classList.toggle('is-selected', selected);
     setAttr(r.head, 'aria-current', selected ? 'true' : null);
     section.classList.toggle('is-empty', present === 0);
+    section.classList.toggle('is-chief', isChiefRoom(g.room));
 
     const t = g.tasks;
     setHidden(r.tasks, t.total === 0);

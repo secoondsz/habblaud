@@ -11,3 +11,8 @@ const folderOf = (path: string) => path.replace(/[\\/]+$/, '').split(/[\\/]/).po
 export function isChiefRoom(room: Pick<RoomInfo, 'path' | 'agent'> | undefined): boolean {
   return !!room?.agent && typeof room.path === 'string' && folderOf(room.path).toLowerCase() === CHIEF;
 }
+
+/** Nas listas, a sala do chefe vem primeiro; as outras seguem na ordem que já tinham. */
+export function chiefFirst<T>(list: readonly T[], roomOf: (item: T) => Pick<RoomInfo, 'path' | 'agent'>): T[] {
+  return [...list.filter((x) => isChiefRoom(roomOf(x))), ...list.filter((x) => !isChiefRoom(roomOf(x)))];
+}
